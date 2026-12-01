@@ -1,0 +1,13 @@
+----- Push -----
+git add .
+git commit -m "$(date +%y%m%d)"
+git push origin main
+
+----- Deploy Prod -----
+git push origin main:production
+
+----- Empty deploy -----
+git switch main
+git commit --allow-empty -m "Trigger production deployment"
+git push origin main
+git push origin main:production
