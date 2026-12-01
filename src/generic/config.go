@@ -2,6 +2,7 @@ package generic
 
 import (
 	"os"
+	"strconv"
 
 	"github.com/joho/godotenv"
 )
@@ -17,6 +18,12 @@ var (
 	BackendServer  string
 	BackendPort    string
 	BackendBaseURL string
+
+	DBserver   string
+	DBport     int
+	DBdatabase string
+	DBIdUser   string
+	DBpassword string
 )
 
 func InitConfig() error {
@@ -46,6 +53,13 @@ func InitConfig() error {
 		FrontendBaseURL = FrontendServer + ":" + FrontendPort
 		BackendBaseURL = BackendServer + ":" + BackendPort
 	}
+
+	// database
+	DBserver = os.Getenv("DB_SERVER")
+	DBport, _ = strconv.Atoi(os.Getenv("DB_PORT"))
+	DBdatabase = os.Getenv("DB_DATABASE")
+	DBIdUser = os.Getenv("DB_USER")
+	DBpassword = os.Getenv("DB_PASSWORD")
 
 	return nil
 }

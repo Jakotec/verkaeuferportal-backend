@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"time"
+	"verkaeuferportal-backend/src/database"
 	"verkaeuferportal-backend/src/generic"
 	"verkaeuferportal-backend/src/middleware"
 
@@ -21,6 +22,15 @@ func main() {
 		slog.Error("could not initialize config", "error", err)
 		os.Exit(1)
 	}
+
+	// Connect to database
+	db, err := database.Connect()
+	if err != nil {
+		slog.Error("could not connect to database", "error", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+	slog.Info("database connected")
 
 	// Create routers
 	router := mux.NewRouter()
