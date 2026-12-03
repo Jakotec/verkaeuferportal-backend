@@ -24,6 +24,12 @@ var (
 	DBdatabase string
 	DBIdUser   string
 	DBpassword string
+
+	AkquiseAPIKey string
+
+	PostmarkServerToken   string
+	PostmarkFromEmail     string
+	PostmarkMessageStream string
 )
 
 func InitConfig() error {
@@ -60,6 +66,14 @@ func InitConfig() error {
 	DBdatabase = os.Getenv("DB_DATABASE")
 	DBIdUser = os.Getenv("DB_USER")
 	DBpassword = os.Getenv("DB_PASSWORD")
+
+	// internal API
+	AkquiseAPIKey = os.Getenv("AKQUISE_API_KEY")
+
+	// email (Postmark)
+	PostmarkServerToken = os.Getenv("POSTMARK_SERVER_TOKEN")
+	PostmarkFromEmail = os.Getenv("POSTMARK_FROM_EMAIL")
+	PostmarkMessageStream = os.Getenv("POSTMARK_MESSAGE_STREAM")
 
 	return nil
 }

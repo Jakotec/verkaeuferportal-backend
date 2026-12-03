@@ -8,6 +8,7 @@ import (
 	"verkaeuferportal-backend/src/database"
 	"verkaeuferportal-backend/src/generic"
 	"verkaeuferportal-backend/src/middleware"
+	"verkaeuferportal-backend/src/organizations/organizations_settings"
 
 	"github.com/gorilla/mux"
 )
@@ -36,6 +37,12 @@ func main() {
 	router := mux.NewRouter()
 	router.Use(middleware.CorsMiddleware)
 	router.Use(middleware.SecurityHeaders)
+
+	// internal endpoints
+	internalRouter := router.PathPrefix("/internal").Subrouter()
+	internalRouter.Handle("/users/invite", http.HandlerFunc(organizations_settings.InviteUser(db)))
+	internalRouter.Handle("/users/resend-invitation", http.HandlerFunc(organizations_settings.ResendUserInvitation(db)))
+	internalRouter.Handle("/users/delete", http.HandlerFunc(organizations_settings.DeleteUser(db)))
 
 	// health check endpoint
 	router.Handle("/health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
