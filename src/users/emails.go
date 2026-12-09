@@ -1,4 +1,4 @@
-package organizations_settings
+package users
 
 import (
 	"fmt"

@@ -1,4 +1,4 @@
-package organizations_settings
+package users
 
 import (
 	"database/sql"
@@ -24,7 +24,10 @@ type InviteUserRequest struct {
 func InviteUser(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
-		var req InviteUserRequest
+		var (
+			req     InviteUserRequest
+			dbmUser DBM
+		)
 
 		if r.Method != http.MethodPost {
 			generic.Error(w, 405, 40500, "Invalid HTTP method used: "+r.Method)
@@ -55,10 +58,8 @@ func InviteUser(db *sql.DB) http.HandlerFunc {
 		}
 
 		// Retrieve organization data
-		var organizationName sql.NullString
 		conditions := map[string]interface{}{generic.COL_ORGANIZATIONS_ID: req.IDOrganization}
-		columns := []string{generic.COL_ORGANIZATIONS_ORGANIZATION_NAME}
-		err = database.SelectCond(db, generic.TBL_ORGANIZATIONS, columns, []interface{}{&organizationName}, conditions)
+		organizationName, err := database.LookupCond(db, generic.TBL_ORGANIZATIONS, generic.COL_ORGANIZATIONS_ORGANIZATION_NAME, conditions)
 		if errors.Is(err, sql.ErrNoRows) {
 			generic.Error(w, 404, 40400, "Organization not found")
 			return
@@ -68,17 +69,10 @@ func InviteUser(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		tx, err := db.Begin()
+		// Check whether the email already exists
+		emailConditions := map[string]interface{}{generic.COL_USERS_EMAIL: req.Email}
+		userCount, err := database.CountCond(db, generic.TBL_USERS, emailConditions)
 		if err != nil {
-			generic.Error(w, 500, 50000, "Failed to begin transaction: "+err.Error())
-			return
-		}
-		defer tx.Rollback()
-
-		// Check email and hold the lock until the invitation is saved
-		var userCount int
-		query := "SELECT COUNT(*) FROM " + generic.TBL_USERS + " WITH (UPDLOCK, HOLDLOCK) WHERE " + generic.COL_USERS_EMAIL + " = @p1"
-		if err := tx.QueryRow(query, req.Email).Scan(&userCount); err != nil {
 			generic.Error(w, 500, 50000, "Failed to check email: "+err.Error())
 			return
 		}
@@ -94,25 +88,33 @@ func InviteUser(db *sql.DB) http.HandlerFunc {
 			return
 		}
 		invitationSentAt := time.Now().UTC()
-		invitationTokenExpiresAt := invitationSentAt.Add(invitationTokenValidity)
+
+		// Set user values
+		dbmUser = DBM{
+			Email:                    req.Email,
+			ID_Organization:          req.IDOrganization,
+			Status:                   generic.USER_STATUS_INVITED,
+			InvitationToken:          sql.NullString{String: invitationToken, Valid: true},
+			InvitationSentAt:         sql.NullTime{Time: invitationSentAt, Valid: true},
+			InvitationTokenExpiresAt: sql.NullTime{Time: invitationSentAt.Add(invitationTokenValidity), Valid: true},
+		}
 
 		// Create user in DB
-		userColumns := []string{generic.COL_USERS_EMAIL, generic.COL_USERS_ID_ORGANIZATION, generic.COL_USERS_STATUS,
-			generic.COL_USERS_INVITATION_TOKEN, generic.COL_USERS_INVITATION_SENT_AT, generic.COL_USERS_INVITATION_TOKEN_EXPIRES_AT}
-		userValues := []interface{}{req.Email, req.IDOrganization, generic.USER_STATUS_INVITED, invitationToken, invitationSentAt, invitationTokenExpiresAt}
-		idUser, _, err := database.Insert(tx, generic.TBL_USERS, userColumns, userValues)
+		userColumns := []string{generic.COL_USERS_EMAIL, generic.COL_USERS_ID_ORGANIZATION, generic.COL_USERS_STATUS, generic.COL_USERS_INVITATION_TOKEN, generic.COL_USERS_INVITATION_SENT_AT, generic.COL_USERS_INVITATION_TOKEN_EXPIRES_AT}
+		userValues := generic.GetValues(&dbmUser, userColumns)
+		idUser, _, err := database.Insert(db, generic.TBL_USERS, userColumns, userValues)
 		if err != nil {
 			generic.Error(w, 500, 50000, "Failed to create invited user in DB: "+err.Error())
 			return
 		}
 
 		// Send invitation email
-		if err := sendUserInvitationEmail(req.Email, invitationToken, organizationName.String); err != nil {
+		if err := sendUserInvitationEmail(req.Email, invitationToken, organizationName); err != nil {
+			deleteConditions := map[string]interface{}{generic.COL_USERS_ID: idUser, generic.COL_USERS_STATUS: generic.USER_STATUS_INVITED, generic.COL_USERS_INVITATION_TOKEN: invitationToken}
+			if _, deleteErr := database.DeleteCond(db, generic.TBL_USERS, deleteConditions); deleteErr != nil {
+				slog.Error("failed to delete unsent invitation", "idUser", idUser, "error", deleteErr)
+			}
 			generic.Error(w, 500, 50000, "Failed to send user invitation email: "+err.Error())
-			return
-		}
-		if err := tx.Commit(); err != nil {
-			generic.Error(w, 500, 50000, "Failed to save invitation: "+err.Error())
 			return
 		}
 

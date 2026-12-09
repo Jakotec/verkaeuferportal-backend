@@ -97,7 +97,7 @@ func LookupCond(db *sql.DB, tableName string, column string, conditions map[stri
 	var result sql.NullString
 	err := Select(db, tableName, []string{column}, []interface{}{&result}, whereClause, args...)
 	if err != nil {
-		return "", fmt.Errorf("failed to lookup value from table %s: %v", tableName, err)
+		return "", fmt.Errorf("failed to lookup value from table %s: %w", tableName, err)
 	}
 
 	if result.Valid {

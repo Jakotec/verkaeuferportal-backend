@@ -15,6 +15,7 @@ var publicMessages = map[int]string{
 	404: "Not found",
 	405: "Method not allowed",
 	410: "Gone",
+	413: "Payload too large",
 	409: "Conflict",
 	422: "Validation failed",
 	429: "Too many requests",

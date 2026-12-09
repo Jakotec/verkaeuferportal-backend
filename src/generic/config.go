@@ -25,11 +25,15 @@ var (
 	DBIdUser   string
 	DBpassword string
 
-	AkquiseAPIKey string
+	AkquiseToolAPIKey string
 
 	PostmarkServerToken   string
 	PostmarkFromEmail     string
 	PostmarkMessageStream string
+
+	GoogleApplicationCredentials string
+
+	MaxFileSizeMB int64 = 15
 )
 
 func InitConfig() error {
@@ -68,12 +72,15 @@ func InitConfig() error {
 	DBpassword = os.Getenv("DB_PASSWORD")
 
 	// internal API
-	AkquiseAPIKey = os.Getenv("AKQUISE_API_KEY")
+	AkquiseToolAPIKey = os.Getenv("AKQUISE_TOOL_API_KEY")
 
 	// email (Postmark)
 	PostmarkServerToken = os.Getenv("POSTMARK_SERVER_TOKEN")
 	PostmarkFromEmail = os.Getenv("POSTMARK_FROM_EMAIL")
 	PostmarkMessageStream = os.Getenv("POSTMARK_MESSAGE_STREAM")
+
+	// Google Drive
+	GoogleApplicationCredentials = os.Getenv("GOOGLE_APPLICATION_CREDENTIALS")
 
 	return nil
 }
