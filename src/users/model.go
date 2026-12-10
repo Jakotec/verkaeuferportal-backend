@@ -25,7 +25,6 @@ type DBM struct {
 	UserName  sql.NullString `json:"userName"`
 	Initials  sql.NullString `json:"initials"`
 
-	EmailVerified               bool           `json:"emailVerified"`
 	PasswordResetToken          sql.NullString `json:"passwordResetToken"`
 	PasswordResetTokenExpiresAt sql.NullTime   `json:"passwordResetTokenExpiresAt"`
 	SessionToken                sql.NullString `json:"sessionToken"`

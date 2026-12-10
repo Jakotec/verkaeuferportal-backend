@@ -34,8 +34,9 @@ type DBM struct {
 	FileType          sql.NullString `json:"fileType"`
 	FileSize          sql.NullInt64  `json:"fileSize"`
 	UploadedBy        string         `json:"uploadedBy"`
-	AIStatus          sql.NullString `json:"aiStatus"`
-	AIResult          sql.NullString `json:"aiResult"`
+
+	AIStatus sql.NullString `json:"aiStatus"`
+	AIResult sql.NullString `json:"aiResult"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`

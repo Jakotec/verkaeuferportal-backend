@@ -8,29 +8,41 @@ import (
 )
 
 func sendUserInvitationEmail(email, invitationToken, organizationName string) error {
-	frontendURL, err := url.Parse(generic.FrontendBaseURL)
-	if err != nil || frontendURL.Host == "" || (frontendURL.Scheme != "http" && frontendURL.Scheme != "https") {
-		return fmt.Errorf("invalid frontend base URL")
+	invitationLink := fmt.Sprintf("%s/login?invitationToken=%s", generic.FrontendBaseURL, url.QueryEscape(invitationToken))
+
+	subject := "Einladung zum Verkäuferportal"
+	title := subject
+	organization := "Ihrer Organisation"
+	if organizationName != "" {
+		subject = fmt.Sprintf("Einladung zu %s im Verkäuferportal", organizationName)
+		title = "Einladung zur Organisation " + organizationName
+		organization = "der Organisation <strong>" + html.EscapeString(organizationName) + "</strong>"
 	}
 
-	invitationURL := frontendURL.JoinPath("login")
-	query := invitationURL.Query()
-	query.Set("invitationToken", invitationToken)
-	invitationURL.RawQuery = query.Encode()
-
-	if organizationName == "" {
-		organizationName = "Ihr Projekt"
-	}
-
-	htmlContent := fmt.Sprintf(`
-		<p>Sehr geehrte Damen und Herren,</p>
-		<p>Sie wurden eingeladen, Ihr Benutzerkonto für <strong>%s</strong> im Verkäuferportal einzurichten.</p>
-		<p><a href="%s">Benutzerkonto einrichten</a></p>
-		<p>Der Link ist sieben Tage gültig.</p>
-		<p>Mit freundlichen Grüßen<br>Ihr Team vom Verkäuferportal</p>`,
-		html.EscapeString(organizationName),
-		html.EscapeString(invitationURL.String()),
+	htmlContent := generic.GenerateEmailHTML(
+		title,
+		generic.GenerateSalutation("", ""),
+		fmt.Sprintf("Sie wurden eingeladen, %s beizutreten.<br><br>Bitte klicken Sie auf den folgenden Button, um Ihr Benutzerkonto im Verkäuferportal einzurichten.", organization),
+		"Benutzerkonto einrichten",
+		invitationLink,
+		"<p>Der Link ist sieben Tage gültig. Wenn Sie diese Einladung nicht angefordert haben oder nicht zu dieser Organisation gehören, ist keine weitere Aktion erforderlich.</p>",
 	)
 
-	return generic.SendEmail([]string{email}, "Einladung zum Verkäuferportal", htmlContent)
+	return generic.SendEmail([]string{email}, subject, htmlContent, nil, nil, nil, nil)
+}
+
+func sendResetPasswordEmail(email, firstName, lastName, token string) error {
+	resetLink := fmt.Sprintf("%s/login?passwordResetToken=%s", generic.FrontendBaseURL, url.QueryEscape(token))
+
+	subject := "Passwort zurücksetzen"
+	htmlContent := generic.GenerateEmailHTML(
+		"Passwort zurücksetzen",
+		generic.GenerateSalutation(firstName, lastName),
+		"Sie haben eine Anfrage zum Zurücksetzen Ihres Passworts erhalten. Klicken Sie auf den folgenden Button, um Ihr Passwort zurückzusetzen:",
+		"Passwort zurücksetzen",
+		resetLink,
+		"Sollten Sie diese Anfrage nicht selbst gestellt haben, wenden Sie sich bitte an unseren Support unter "+generic.SupportEmailLink()+".",
+	)
+
+	return generic.SendEmail([]string{email}, subject, htmlContent, nil, nil, nil, nil)
 }

@@ -6,6 +6,25 @@ import (
 	"time"
 )
 
+func ToDTO(dbm interface{}, dto interface{}) {
+	dbmValue := reflect.ValueOf(dbm).Elem()
+	dtoValue := reflect.ValueOf(dto).Elem()
+
+	for i := 0; i < dbmValue.NumField(); i++ {
+		dbmField := dbmValue.Field(i)
+		dtoField := dtoValue.FieldByName(dbmValue.Type().Field(i).Name)
+
+		if dtoField.IsValid() && dtoField.CanSet() {
+			switch value := dbmField.Interface().(type) {
+			case sql.NullString:
+				dtoField.SetString(value.String)
+			case string:
+				dtoField.Set(dbmField)
+			}
+		}
+	}
+}
+
 func GetScanPointers(dest interface{}) []interface{} {
 	destValue := reflect.ValueOf(dest).Elem()
 	numFields := destValue.NumField()

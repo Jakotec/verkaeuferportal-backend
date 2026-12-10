@@ -1,6 +1,7 @@
 package generic
 
 import (
+	"net/http"
 	"os"
 	"strconv"
 
@@ -9,7 +10,9 @@ import (
 
 var (
 	Production bool
-	Secure     bool
+
+	CookieSameSite http.SameSite
+	Secure         bool
 
 	FrontendServer  string
 	FrontendPort    string
@@ -27,13 +30,21 @@ var (
 
 	AkquiseToolAPIKey string
 
-	PostmarkServerToken   string
-	PostmarkFromEmail     string
-	PostmarkMessageStream string
+	PostmarkSenderName  string
+	PostmarkSenderEmail string
+	PostmarkEndpoint    string
+	PostmarkAPIKey      string
+
+	TurnStileSecretKey string
 
 	GoogleApplicationCredentials string
 
-	MaxFileSizeMB int64 = 15
+	SupportEmail string
+
+	SessionDurationDefault int   = 7
+	MaxFileSizeMB          int64 = 15
+
+	PrimaryColor string = "#1f95eb"
 )
 
 func InitConfig() error {
@@ -46,6 +57,12 @@ func InitConfig() error {
 
 	// cookie settings
 	Secure = os.Getenv("COOKIE_SECURE") == "true"
+
+	if Secure {
+		CookieSameSite = http.SameSiteNoneMode
+	} else {
+		CookieSameSite = http.SameSiteLaxMode
+	}
 
 	// frontend
 	FrontendServer = os.Getenv("FRONTEND_SERVER")
@@ -74,13 +91,20 @@ func InitConfig() error {
 	// internal API
 	AkquiseToolAPIKey = os.Getenv("AKQUISE_TOOL_API_KEY")
 
-	// email (Postmark)
-	PostmarkServerToken = os.Getenv("POSTMARK_SERVER_TOKEN")
-	PostmarkFromEmail = os.Getenv("POSTMARK_FROM_EMAIL")
-	PostmarkMessageStream = os.Getenv("POSTMARK_MESSAGE_STREAM")
+	// email
+	PostmarkSenderName = "Verkäuferportal"
+	PostmarkSenderEmail = "info@jakotec.de"
+	PostmarkEndpoint = "https://api.postmarkapp.com/email"
+	PostmarkAPIKey = os.Getenv("POSTMARK_API_KEY")
+
+	// turnstile
+	TurnStileSecretKey = os.Getenv("TURNSTILE_SECRET_KEY")
 
 	// Google Drive
 	GoogleApplicationCredentials = os.Getenv("GOOGLE_APPLICATION_CREDENTIALS")
+
+	// support email
+	SupportEmail = "support@jakotec.de"
 
 	return nil
 }

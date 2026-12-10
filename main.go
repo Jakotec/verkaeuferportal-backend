@@ -9,6 +9,7 @@ import (
 	"verkaeuferportal-backend/src/documents"
 	"verkaeuferportal-backend/src/generic"
 	"verkaeuferportal-backend/src/middleware"
+	"verkaeuferportal-backend/src/sessions"
 	"verkaeuferportal-backend/src/users"
 
 	"github.com/gorilla/mux"
@@ -39,6 +40,13 @@ func main() {
 	router.Use(middleware.CorsMiddleware)
 	router.Use(middleware.SecurityHeaders)
 
+	// public endpoints
+	router.Handle("/users/login", middleware.IPRateLimiter(20, 10, 5, http.HandlerFunc(sessions.Login(db))))
+	router.Handle("/users/reset-password-request", middleware.IPRateLimiter(3, 10, 5, http.HandlerFunc(users.ResetPasswordRequest(db))))
+	router.Handle("/users/reset-password", middleware.IPRateLimiter(3, 10, 5, http.HandlerFunc(users.ResetPassword(db))))
+	router.Handle("/users/load-invitation", middleware.IPRateLimiter(20, 10, 5, http.HandlerFunc(users.LoadInvitation(db))))
+	router.Handle("/users/accept-invitation", middleware.IPRateLimiter(3, 10, 5, http.HandlerFunc(users.AcceptInvitation(db))))
+
 	// user endpoints
 	router.Handle("/users/invite", http.HandlerFunc(users.InviteUser(db)))
 	router.Handle("/users/resend-invitation", http.HandlerFunc(users.ResendUserInvitation(db)))
@@ -50,11 +58,13 @@ func main() {
 	router.Handle("/documents/delete", http.HandlerFunc(documents.Delete(db)))
 	router.Handle("/documents/replace", http.HandlerFunc(documents.Replace(db)))
 
+	// protected endpoints
+	protectedRouter := router.PathPrefix("/protected").Subrouter()
+	protectedRouter.Use(middleware.SessionMiddleware(db))
+	protectedRouter.Handle("/users/check-session", http.HandlerFunc(sessions.CheckSession(db)))
+
 	// health check endpoint
-	router.Handle("/health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("ok"))
-	}))
+	router.Handle("/health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK); w.Write([]byte("ok")) }))
 
 	// Start HTTP server
 	startHTTPServer(generic.BackendPort, router)
