@@ -46,3 +46,17 @@ func sendResetPasswordEmail(email, firstName, lastName, token string) error {
 
 	return generic.SendEmail([]string{email}, subject, htmlContent, nil, nil, nil, nil)
 }
+
+func sendDeletionEmail(email, firstName, lastName string) error {
+	subject := "Konto gelöscht"
+	htmlContent := generic.GenerateEmailHTML(
+		subject,
+		generic.GenerateSalutation(firstName, lastName),
+		"Ihr Konto wurde soeben gelöscht.<br><br>Falls Sie die Löschung nicht selbst veranlasst oder angefragt haben, wenden Sie sich bitte an unseren Support.",
+		"",
+		"",
+		"Sie erreichen unseren Support unter "+generic.SupportEmailLink()+".",
+	)
+
+	return generic.SendEmail([]string{email}, subject, htmlContent, nil, nil, nil, nil)
+}

@@ -11,6 +11,7 @@ import (
 	"verkaeuferportal-backend/src/middleware"
 	"verkaeuferportal-backend/src/sessions"
 	"verkaeuferportal-backend/src/users"
+	"verkaeuferportal-backend/src/users/users_accountSettings"
 
 	"github.com/gorilla/mux"
 )
@@ -62,6 +63,13 @@ func main() {
 	protectedRouter := router.PathPrefix("/protected").Subrouter()
 	protectedRouter.Use(middleware.SessionMiddleware(db))
 	protectedRouter.Handle("/users/check-session", http.HandlerFunc(sessions.CheckSession(db)))
+	protectedRouter.Handle("/users/logout", http.HandlerFunc(sessions.Logout(db)))
+
+	// users - account settings
+	protectedRouter.Handle("/users/load-account-settings", http.HandlerFunc(users_accountSettings.LoadAccountSettings(db)))
+	protectedRouter.Handle("/users/save-account-settings", http.HandlerFunc(users_accountSettings.SaveAccountSettings(db)))
+	protectedRouter.Handle("/users/change-password", middleware.UserRateLimiter(10, 10, 5, users_accountSettings.ChangePassword(db)))
+	protectedRouter.Handle("/users/delete", http.HandlerFunc(users_accountSettings.Delete(db)))
 
 	// health check endpoint
 	router.Handle("/health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK); w.Write([]byte("ok")) }))

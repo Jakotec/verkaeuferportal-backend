@@ -3,6 +3,8 @@ package users
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -42,35 +44,14 @@ func DeleteUser(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		tx, err := db.Begin()
-		if err != nil {
-			generic.Error(w, 500, 50000, "Failed to begin transaction: "+err.Error())
-			return
-		}
-		defer tx.Rollback()
-
-		// Clear user references
-		columns := []string{generic.COL_DOCUMENTS_ID_USER, generic.COL_DOCUMENTS_UPDATED_AT}
-		values := []interface{}{nil, time.Now().UTC()}
-		referenceConditions := map[string]interface{}{generic.COL_DOCUMENTS_ID_USER: req.IDUser}
-		if _, err := database.UpdateCondTx(tx, generic.TBL_DOCUMENTS, columns, values, referenceConditions); err != nil {
-			generic.Error(w, 500, 50000, "Failed to clear user references: "+err.Error())
-			return
-		}
-
-		// Delete user from database
-		deleteConditions := map[string]interface{}{generic.COL_USERS_ID: req.IDUser}
-		deletedRows, err := database.DeleteCondTx(tx, generic.TBL_USERS, deleteConditions)
-		if err != nil {
-			generic.Error(w, 500, 50000, "User deletion failed: "+err.Error())
-			return
-		}
-		if deletedRows == 0 {
+		// Delete user
+		err = DeleteUserInternal(db, req.IDUser)
+		if errors.Is(err, sql.ErrNoRows) {
 			generic.Error(w, 404, 40400, "User not found")
 			return
 		}
-		if err := tx.Commit(); err != nil {
-			generic.Error(w, 500, 50000, "Failed to delete user: "+err.Error())
+		if err != nil {
+			generic.Error(w, 500, 50000, err.Error())
 			return
 		}
 
@@ -80,4 +61,47 @@ func DeleteUser(db *sql.DB) http.HandlerFunc {
 		w.WriteHeader(200)
 		json.NewEncoder(w).Encode(map[string]string{"message": "Success"})
 	}
+}
+
+func DeleteUserInternal(db *sql.DB, idUser int) error {
+
+	// Load user
+	user, err := GetUserInternal(db, idUser)
+	if err != nil {
+		return err
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("Failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Clear user references
+	columns := []string{generic.COL_DOCUMENTS_ID_USER, generic.COL_DOCUMENTS_UPDATED_AT}
+	values := []interface{}{nil, time.Now().UTC()}
+	referenceConditions := map[string]interface{}{generic.COL_DOCUMENTS_ID_USER: user.ID}
+	if _, err := database.UpdateCondTx(tx, generic.TBL_DOCUMENTS, columns, values, referenceConditions); err != nil {
+		return fmt.Errorf("Failed to clear user references: %w", err)
+	}
+
+	// Delete user from database
+	deleteConditions := map[string]interface{}{generic.COL_USERS_ID: user.ID}
+	deletedRows, err := database.DeleteCondTx(tx, generic.TBL_USERS, deleteConditions)
+	if err != nil {
+		return fmt.Errorf("User deletion failed: %w", err)
+	}
+	if deletedRows == 0 {
+		return sql.ErrNoRows
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("Failed to delete user: %w", err)
+	}
+
+	// Send email notification
+	if err := sendDeletionEmail(user.Email, user.FirstName.String, user.LastName.String); err != nil {
+		slog.Error("Failed to send deletion email", "idUser", user.ID, "error", err)
+	}
+
+	return nil
 }

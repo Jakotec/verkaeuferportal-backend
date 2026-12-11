@@ -3,7 +3,23 @@ package users
 import (
 	"database/sql"
 	"time"
+	"verkaeuferportal-backend/src/database"
+	"verkaeuferportal-backend/src/generic"
 )
+
+func GetUserInternal(db *sql.DB, id int) (DBM, error) {
+
+	var dbm DBM
+
+	conditions := map[string]interface{}{generic.COL_USERS_ID: id}
+	columns := generic.GetColumns(&dbm)
+	pointers := generic.GetScanPointers(&dbm)
+	if err := database.SelectCond(db, generic.TBL_USERS, columns, pointers, conditions); err != nil {
+		return DBM{}, err
+	}
+
+	return dbm, nil
+}
 
 // DBM
 
@@ -37,11 +53,7 @@ type DBM struct {
 
 // DTOs
 
-type DTO struct {
-	ID_Public        string `json:"id"`
-	UserName         string `json:"userName"`
-	Initials         string `json:"initials"`
-	Email            string `json:"email"`
-	Status           string `json:"status"`
-	InvitationSentAt string `json:"invitationSentAt"`
+type DTO_AccountSettings struct {
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
 }
