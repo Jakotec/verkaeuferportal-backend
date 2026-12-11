@@ -29,15 +29,15 @@ func SaveAccountSettings(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		// Parse multipart form
-		if err := r.ParseMultipartForm(32 << 10); err != nil {
-			generic.Error(w, 400, 40000, "Invalid multipart form")
+		// Decode JSON
+		if err := json.NewDecoder(r.Body).Decode(&dto); err != nil {
+			generic.Error(w, 400, 40000, "Invalid JSON")
 			return
 		}
 
-		// Read form data
-		dto.FirstName = strings.TrimSpace(r.FormValue("firstName"))
-		dto.LastName = strings.TrimSpace(r.FormValue("lastName"))
+		// Validate first and last name
+		dto.FirstName = strings.TrimSpace(dto.FirstName)
+		dto.LastName = strings.TrimSpace(dto.LastName)
 		if dto.FirstName == "" || dto.LastName == "" {
 			generic.Error(w, 400, 40000, "First name and last name cannot be empty")
 			return
