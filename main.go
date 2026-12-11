@@ -9,6 +9,7 @@ import (
 	"verkaeuferportal-backend/src/documents"
 	"verkaeuferportal-backend/src/generic"
 	"verkaeuferportal-backend/src/middleware"
+	"verkaeuferportal-backend/src/requirements"
 	"verkaeuferportal-backend/src/sessions"
 	"verkaeuferportal-backend/src/users"
 	"verkaeuferportal-backend/src/users/users_accountSettings"
@@ -70,6 +71,9 @@ func main() {
 	protectedRouter.Handle("/users/save-account-settings", http.HandlerFunc(users_accountSettings.SaveAccountSettings(db)))
 	protectedRouter.Handle("/users/change-password", middleware.UserRateLimiter(10, 10, 5, users_accountSettings.ChangePassword(db)))
 	protectedRouter.Handle("/users/delete", http.HandlerFunc(users_accountSettings.Delete(db)))
+
+	// requirements
+	protectedRouter.Handle("/requirements/load-requirements", http.HandlerFunc(requirements.LoadRequirements(db)))
 
 	// health check endpoint
 	router.Handle("/health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK); w.Write([]byte("ok")) }))

@@ -18,11 +18,20 @@ func ToDTO(dbm interface{}, dto interface{}) {
 			switch value := dbmField.Interface().(type) {
 			case sql.NullString:
 				dtoField.SetString(value.String)
-			case string:
+			case sql.NullTime:
+				dtoField.SetString(ToTimeString(value))
+			case string, int:
 				dtoField.Set(dbmField)
 			}
 		}
 	}
+}
+
+func ToTimeString(nt sql.NullTime) string {
+	if nt.Valid {
+		return nt.Time.Format(time.RFC3339)
+	}
+	return ""
 }
 
 func GetScanPointers(dest interface{}) []interface{} {
