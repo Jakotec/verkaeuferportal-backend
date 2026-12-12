@@ -1,10 +1,9 @@
-package documents
+package requirements_documents
 
 import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -88,7 +87,7 @@ func getRequirementFolder(ctx context.Context, db *sql.DB, service *drive.Servic
 	return id, err
 }
 
-func uploadDriveFile(ctx context.Context, db *sql.DB, service *drive.Service, dbm DBM, content io.Reader) (string, error) {
+func uploadDriveFile(ctx context.Context, db *sql.DB, service *drive.Service, dbm DBM_Document, content io.Reader) (string, error) {
 
 	folderID, err := getRequirementFolder(ctx, db, service, dbm.ID_Requirement)
 	if err != nil {
@@ -129,9 +128,39 @@ func trashUnreferenced(ctx context.Context, db *sql.DB, service *drive.Service, 
 		return
 	}
 
-	if count == 0 {
-		if err := setTrashed(context.WithoutCancel(ctx), service, id, true); err != nil {
-			slog.Error("could not remove Google Drive item", "id", id, "error", fmt.Errorf("%w", err))
+	if count != 0 {
+		return
+	}
+	if err := setTrashed(context.WithoutCancel(ctx), service, id, true); err != nil {
+		slog.Error("could not remove Google Drive item", "id", id, "error", err)
+	}
+}
+
+func trashAndCommit(ctx context.Context, db *sql.DB, tx *sql.Tx, service *drive.Service, dbm DBM_Document) error {
+
+	// Trash original file and commit
+	err := setTrashed(ctx, service, dbm.GoogleDriveFileID, true)
+	if err == nil {
+		err = tx.Commit()
+		if err == nil {
+			return nil
+		}
+
+		conditions := map[string]interface{}{generic.COL_DOCUMENTS_ID: dbm.ID, generic.COL_DOCUMENTS_GOOGLE_DRIVE_FILE_ID: dbm.GoogleDriveFileID}
+		count, checkErr := database.CountCond(db, generic.TBL_DOCUMENTS, conditions)
+		if checkErr != nil {
+			slog.Error("could not verify document change", "idDocument", dbm.ID, "error", checkErr)
+			return err
+		}
+		if count == 0 {
+			return err
 		}
 	}
+
+	// Restore original file
+	if restoreErr := setTrashed(context.WithoutCancel(ctx), service, dbm.GoogleDriveFileID, false); restoreErr != nil {
+		slog.Error("could not restore Google Drive file", "idDocument", dbm.ID, "error", restoreErr)
+	}
+
+	return err
 }

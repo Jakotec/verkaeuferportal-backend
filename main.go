@@ -6,10 +6,9 @@ import (
 	"os"
 	"time"
 	"verkaeuferportal-backend/src/database"
-	"verkaeuferportal-backend/src/documents"
 	"verkaeuferportal-backend/src/generic"
 	"verkaeuferportal-backend/src/middleware"
-	"verkaeuferportal-backend/src/requirements"
+	"verkaeuferportal-backend/src/requirements_documents"
 	"verkaeuferportal-backend/src/sessions"
 	"verkaeuferportal-backend/src/users"
 	"verkaeuferportal-backend/src/users/users_accountSettings"
@@ -49,16 +48,16 @@ func main() {
 	router.Handle("/users/load-invitation", middleware.IPRateLimiter(20, 10, 5, http.HandlerFunc(users.LoadInvitation(db))))
 	router.Handle("/users/accept-invitation", middleware.IPRateLimiter(3, 10, 5, http.HandlerFunc(users.AcceptInvitation(db))))
 
-	// user endpoints
+	// api - user endpoints
 	router.Handle("/users/invite", http.HandlerFunc(users.InviteUser(db)))
 	router.Handle("/users/resend-invitation", http.HandlerFunc(users.ResendUserInvitation(db)))
 	router.Handle("/users/delete", http.HandlerFunc(users.DeleteUser(db)))
 
-	// document endpoints
-	router.Handle("/documents/upload", http.HandlerFunc(documents.Upload(db)))
-	router.Handle("/documents/download", http.HandlerFunc(documents.Download(db)))
-	router.Handle("/documents/delete", http.HandlerFunc(documents.Delete(db)))
-	router.Handle("/documents/replace", http.HandlerFunc(documents.Replace(db)))
+	// api - document endpoints
+	router.Handle("/documents/upload", http.HandlerFunc(requirements_documents.UploadDocumentAPI(db)))
+	router.Handle("/documents/download", http.HandlerFunc(requirements_documents.DownloadDocumentAPI(db)))
+	router.Handle("/documents/delete", http.HandlerFunc(requirements_documents.DeleteDocumentAPI(db)))
+	router.Handle("/documents/replace", http.HandlerFunc(requirements_documents.ReplaceDocumentAPI(db)))
 
 	// protected endpoints
 	protectedRouter := router.PathPrefix("/protected").Subrouter()
@@ -73,7 +72,14 @@ func main() {
 	protectedRouter.Handle("/users/delete", http.HandlerFunc(users_accountSettings.Delete(db)))
 
 	// requirements
-	protectedRouter.Handle("/requirements/load-requirements", http.HandlerFunc(requirements.LoadRequirements(db)))
+	protectedRouter.Handle("/requirements/load-requirements", http.HandlerFunc(requirements_documents.LoadRequirements(db)))
+	protectedRouter.Handle("/requirements/load/{idRequirement}", http.HandlerFunc(requirements_documents.LoadRequirement(db)))
+
+	// document endpoints
+	protectedRouter.Handle("/documents/load-documents/{idRequirement}", http.HandlerFunc(requirements_documents.LoadDocuments(db)))
+	protectedRouter.Handle("/documents/upload", http.HandlerFunc(requirements_documents.UploadDocument(db)))
+	protectedRouter.Handle("/documents/download", http.HandlerFunc(requirements_documents.DownloadDocument(db)))
+	protectedRouter.Handle("/documents/delete", http.HandlerFunc(requirements_documents.DeleteDocument(db)))
 
 	// health check endpoint
 	router.Handle("/health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK); w.Write([]byte("ok")) }))

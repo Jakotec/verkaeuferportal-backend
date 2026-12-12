@@ -1,4 +1,4 @@
-package documents
+package requirements_documents
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"verkaeuferportal-backend/src/sessions"
 )
 
-func Replace(db *sql.DB) http.HandlerFunc {
+func ReplaceDocumentAPI(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 		if r.Method != http.MethodPost {
@@ -63,7 +63,7 @@ func Replace(db *sql.DB) http.HandlerFunc {
 	}
 }
 
-func ReplaceDocument(ctx context.Context, db *sql.DB, idDocument int, replacement DBM, content io.Reader) error {
+func ReplaceDocument(ctx context.Context, db *sql.DB, idDocument int, replacement DBM_Document, content io.Reader) error {
 
 	// Load document
 	dbm, err := GetDocumentInternal(db, idDocument)

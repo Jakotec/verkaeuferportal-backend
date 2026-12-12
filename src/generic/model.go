@@ -20,6 +20,8 @@ func ToDTO(dbm interface{}, dto interface{}) {
 				dtoField.SetString(value.String)
 			case sql.NullTime:
 				dtoField.SetString(ToTimeString(value))
+			case time.Time:
+				dtoField.SetString(value.Format(time.RFC3339))
 			case string, int:
 				dtoField.Set(dbmField)
 			}

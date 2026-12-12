@@ -1,26 +1,23 @@
-package documents
+package requirements_documents
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"unicode/utf16"
-	"verkaeuferportal-backend/src/database"
 	"verkaeuferportal-backend/src/generic"
 
-	"google.golang.org/api/drive/v3"
 	"google.golang.org/api/googleapi"
 )
 
 var errDocumentChanged = errors.New("document or requirement changed")
 
-func readUpload(w http.ResponseWriter, r *http.Request) (DBM, multipart.File, error, int, int) {
+func readUpload(w http.ResponseWriter, r *http.Request) (DBM_Document, multipart.File, error, int, int) {
 
 	maxSize := generic.MaxFileSizeMB << 20
 	r.Body = http.MaxBytesReader(w, r.Body, maxSize+(1<<20))
@@ -28,23 +25,29 @@ func readUpload(w http.ResponseWriter, r *http.Request) (DBM, multipart.File, er
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			return DBM{}, nil, err, 413, 41300
+			return DBM_Document{}, nil, err, 413, 41300
 		}
-		return DBM{}, nil, fmt.Errorf("invalid file upload: %v", err), 400, 40000
+		return DBM_Document{}, nil, fmt.Errorf("invalid file upload: %v", err), 400, 40000
 	}
 
 	// Validate file
 	files := r.MultipartForm.File["file"]
 	if len(files) != 1 {
-		return DBM{}, nil, errors.New("expected one file"), 400, 40000
+		return DBM_Document{}, nil, errors.New("expected one file"), 400, 40000
 	}
 
 	header := files[0]
+	switch strings.ToLower(filepath.Ext(header.Filename)) {
+	case ".exe", ".com", ".scr", ".pif", ".msi", ".msp", ".msix",
+		".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh",
+		".lnk", ".url", ".hta", ".dll", ".sys", ".reg":
+		return DBM_Document{}, nil, errors.New("invalid file extension"), 400, 40000
+	}
 	if header.Size > maxSize {
-		return DBM{}, nil, &http.MaxBytesError{Limit: maxSize}, 413, 41300
+		return DBM_Document{}, nil, &http.MaxBytesError{Limit: maxSize}, 413, 41300
 	}
 	if strings.TrimSpace(header.Filename) == "" || len(utf16.Encode([]rune(header.Filename))) > 255 {
-		return DBM{}, nil, errors.New("invalid file name"), 400, 40000
+		return DBM_Document{}, nil, errors.New("invalid file name"), 400, 40000
 	}
 
 	// Get file type
@@ -55,45 +58,16 @@ func readUpload(w http.ResponseWriter, r *http.Request) (DBM, multipart.File, er
 
 	file, err := header.Open()
 	if err != nil {
-		return DBM{}, nil, err, 500, 50000
+		return DBM_Document{}, nil, err, 500, 50000
 	}
 
-	dbm := DBM{
+	dbm := DBM_Document{
 		FileName: header.Filename,
 		FileType: sql.NullString{String: contentType, Valid: true},
 		FileSize: sql.NullInt64{Int64: header.Size, Valid: true},
 	}
 
 	return dbm, file, nil, 0, 0
-}
-
-func trashAndCommit(ctx context.Context, db *sql.DB, tx *sql.Tx, service *drive.Service, dbm DBM) error {
-
-	// Trash original file and commit
-	err := setTrashed(ctx, service, dbm.GoogleDriveFileID, true)
-	if err == nil {
-		err = tx.Commit()
-		if err == nil {
-			return nil
-		}
-
-		conditions := map[string]interface{}{generic.COL_DOCUMENTS_ID: dbm.ID, generic.COL_DOCUMENTS_GOOGLE_DRIVE_FILE_ID: dbm.GoogleDriveFileID}
-		count, checkErr := database.CountCond(db, generic.TBL_DOCUMENTS, conditions)
-		if checkErr != nil {
-			slog.Error("could not verify document change", "idDocument", dbm.ID, "error", checkErr)
-			return err
-		}
-		if count == 0 {
-			return err
-		}
-	}
-
-	// Restore original file
-	if restoreErr := setTrashed(context.WithoutCancel(ctx), service, dbm.GoogleDriveFileID, false); restoreErr != nil {
-		slog.Error("could not restore Google Drive file", "idDocument", dbm.ID, "error", restoreErr)
-	}
-
-	return err
 }
 
 func documentError(w http.ResponseWriter, err error) {
