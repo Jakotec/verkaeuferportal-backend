@@ -29,6 +29,12 @@ func UploadDocument(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		// Check organization status
+		if userSession.OrganizationStatus != generic.ORGANIZATION_STATUS_ACTIVE {
+			generic.Error(w, 403, 40300, "Organization is read-only")
+			return
+		}
+
 		// Read file
 		dbm, file, err, code, errCode := readUpload(w, r)
 		if r.MultipartForm != nil {

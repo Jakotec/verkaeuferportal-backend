@@ -75,6 +75,19 @@ func Login(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		// Load session data
+		dbm, err := GetSessionInternal(db, idUser)
+		if err != nil {
+			generic.Error(w, 500, 50000, "Failed to retrieve session: "+err.Error())
+			return
+		}
+
+		// Check organization status
+		if dbm.OrganizationStatus.String != generic.ORGANIZATION_STATUS_ACTIVE && dbm.OrganizationStatus.String != generic.ORGANIZATION_STATUS_READ_ONLY {
+			generic.Error(w, 403, 40302, "Organization access is blocked")
+			return
+		}
+
 		// Create session
 		conditions = map[string]interface{}{
 			generic.COL_USERS_ID: idUser, generic.COL_USERS_EMAIL: req.Email,
@@ -108,7 +121,6 @@ func createSession(db *sql.DB, w http.ResponseWriter, conditions map[string]inte
 
 	columns := []string{generic.COL_USERS_SESSION_TOKEN, generic.COL_USERS_SESSION_TOKEN_EXPIRES_AT, generic.COL_USERS_LAST_LOGIN_AT}
 	values := []interface{}{sessionToken, expiresAt, now}
-
 	updatedRows, err := database.UpdateCond(db, generic.TBL_USERS, columns, values, conditions)
 	if err != nil {
 		return fmt.Errorf("failed to store session token: %w", err)

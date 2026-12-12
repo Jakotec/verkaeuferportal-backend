@@ -3,6 +3,12 @@ package generic
 // Organizations
 
 const (
+	ORGANIZATION_STATUS_ACTIVE    = "active"
+	ORGANIZATION_STATUS_READ_ONLY = "readOnly"
+	ORGANIZATION_STATUS_INACTIVE  = "inactive"
+)
+
+const (
 	TBL_ORGANIZATIONS = "tbl_organizations"
 
 	COL_ORGANIZATIONS_ID         = "id"
@@ -63,7 +69,11 @@ const (
 	COL_SESSIONS_ID_USER_PUBLIC  = "idUserPublic"
 	COL_SESSIONS_ID_ORGANIZATION = "idOrganization"
 
-	COL_SESSIONS_EMAIL     = "email"
+	COL_SESSIONS_EMAIL                    = "email"
+	COL_SESSIONS_USER_STATUS              = "userStatus"
+	COL_SESSIONS_SESSION_TOKEN            = "sessionToken"
+	COL_SESSIONS_SESSION_TOKEN_EXPIRES_AT = "sessionTokenExpiresAt"
+
 	COL_SESSIONS_USER_NAME = "userName"
 	COL_SESSIONS_INITIALS  = "initials"
 

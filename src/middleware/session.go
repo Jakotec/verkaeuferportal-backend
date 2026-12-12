@@ -11,10 +11,11 @@ import (
 
 // Session Middleware
 type UserSession struct {
-	IdUser         int
-	IdOrganization int
-	Status         string
-	ExpiresAt      time.Time
+	IdUser             int
+	IdOrganization     int
+	OrganizationStatus string
+	Status             string
+	ExpiresAt          time.Time
 }
 
 type contextKey string
@@ -42,12 +43,12 @@ func SessionMiddleware(db *sql.DB) func(http.Handler) http.Handler {
 			}
 
 			sessionToken := cookie.Value
-			conditions := map[string]interface{}{generic.COL_USERS_SESSION_TOKEN: sessionToken}
+			conditions := map[string]interface{}{generic.COL_SESSIONS_SESSION_TOKEN: sessionToken}
 
 			var userSession UserSession
-			columns := []string{generic.COL_USERS_ID, generic.COL_USERS_ID_ORGANIZATION, generic.COL_USERS_STATUS, generic.COL_USERS_SESSION_TOKEN_EXPIRES_AT}
-			values := []interface{}{&userSession.IdUser, &userSession.IdOrganization, &userSession.Status, &userSession.ExpiresAt}
-			err = database.SelectCond(db, generic.TBL_USERS, columns, values, conditions)
+			columns := []string{generic.COL_SESSIONS_ID, generic.COL_SESSIONS_ID_ORGANIZATION, generic.COL_SESSIONS_ORGANIZATION_STATUS, generic.COL_SESSIONS_USER_STATUS, generic.COL_SESSIONS_SESSION_TOKEN_EXPIRES_AT}
+			values := []interface{}{&userSession.IdUser, &userSession.IdOrganization, &userSession.OrganizationStatus, &userSession.Status, &userSession.ExpiresAt}
+			err = database.SelectCond(db, generic.QRY_SESSIONS, columns, values, conditions)
 			if err != nil {
 				generic.Error(w, 401, 40100, "Invalid session token")
 				return
@@ -60,6 +61,12 @@ func SessionMiddleware(db *sql.DB) func(http.Handler) http.Handler {
 
 			if userSession.Status != generic.USER_STATUS_ACTIVE {
 				generic.Error(w, 401, 40100, "User is not active")
+				return
+			}
+
+			// Check organization status
+			if userSession.OrganizationStatus != generic.ORGANIZATION_STATUS_ACTIVE && userSession.OrganizationStatus != generic.ORGANIZATION_STATUS_READ_ONLY {
+				generic.Error(w, 403, 40302, "Organization access is blocked")
 				return
 			}
 
